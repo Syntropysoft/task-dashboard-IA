@@ -33,6 +33,13 @@ Los pasos numerados y su verificación están en `docs/PLAN-PASO-1.md`. Acá sol
       - [x] syntroAuth de producción: `https://syntroauth-production.up.railway.app`, firma RS256
         (`kid SyntroAuth-1`), `iss`/`aud` = `SyntroAuth`. Variables cargadas en Railway el
         2026-09-14; `/api/me` con token basura → 401 (JWKS cargado).
+      - [x] `SYNTROAUTH_ISSUER` acepta una lista separada por coma (2026-12-11): syntroAuth mueve
+        su `iss` a `https://auth.syntropysoft.com` (E13 de su `REVISION_ENTERPRISE_2026-12-03.md`)
+        y durante la transición valen el nuevo y el viejo. Tests en `tests/config.rs` y
+        `tests/auth.rs` (`con_dos_issuers_entran_los_dos_y_ningun_otro`).
+      - [ ] Con esto en producción y **antes** de que syntroAuth cambie su `Jwt__Issuer`: en
+        Railway, `SYNTROAUTH_ISSUER=https://auth.syntropysoft.com,https://syntroauth-production.up.railway.app`
+        (más el valor actual si fuera otro). Pasada la transición, dejar solo el nuevo.
 - [x] 3b. API mínima con JWT: `GET/POST /api/projects`, `POST …/members` (owner), `GET/POST
       …/tokens` (PAT `tdp_…`, secreto una vez, sha256 en base), `DELETE …/tokens/{id}` (propio u
       owner; exige `/api/auth/validate` de syntroAuth, fail-closed), `PUT …/sequences/{prefix}`

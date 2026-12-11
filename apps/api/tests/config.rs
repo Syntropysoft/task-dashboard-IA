@@ -73,3 +73,36 @@ fn sin_variables_de_syntroauth_no_arranca() {
         assert_eq!(r, Err(ConfigError::Missing(k)), "{k}");
     }
 }
+
+#[test]
+fn issuer_acepta_lista_separada_por_coma() {
+    let c = Config::from_env(env(&[
+        ("DATABASE_URL", "postgres://x"),
+        (
+            "SYNTROAUTH_ISSUER",
+            " https://auth.example.test , https://viejo.example.test,",
+        ),
+    ]))
+    .unwrap();
+    assert_eq!(
+        c.jwt.issuers,
+        vec!["https://auth.example.test", "https://viejo.example.test"]
+    );
+}
+
+#[test]
+fn issuer_de_un_solo_valor_sigue_igual() {
+    let c = Config::from_env(env(&[("DATABASE_URL", "postgres://x")])).unwrap();
+    assert_eq!(c.jwt.issuers, vec!["SyntroAuth"]);
+}
+
+#[test]
+fn issuer_solo_con_comas_no_arranca() {
+    for raw in [",", " , ,"] {
+        let r = Config::from_env(env(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("SYNTROAUTH_ISSUER", raw),
+        ]));
+        assert_eq!(r, Err(ConfigError::Missing("SYNTROAUTH_ISSUER")), "{raw:?}");
+    }
+}

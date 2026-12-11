@@ -13,7 +13,9 @@ use tracing::{info, warn};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JwtConfig {
-    pub issuer: String,
+    /// Los `iss` aceptados. Más de uno solo durante un cambio de issuer en syntroAuth: el viejo
+    /// sigue entrando mientras viven los tokens que firmó (`Jwt__PreviousIssuer` allá).
+    pub issuers: Vec<String>,
     pub audience: String,
     pub jwks_url: String,
 }
@@ -85,7 +87,7 @@ pub struct Validator {
 impl Validator {
     pub fn new(cfg: JwtConfig) -> Validator {
         let mut validation = Validation::new(Algorithm::RS256);
-        validation.set_issuer(&[cfg.issuer.as_str()]);
+        validation.set_issuer(&cfg.issuers);
         validation.set_audience(&[cfg.audience.as_str()]);
         // Por defecto el crate solo exige `exp`: un token SIN `aud` pasaba el set_audience.
         // Cazado por test el 2026-09-13. Sin estos cuatro no hay identidad que valga.

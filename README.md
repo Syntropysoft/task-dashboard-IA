@@ -68,8 +68,15 @@ Railway: proyecto `stellar-wisdom` → servicio `task-dashboard-api` + `Postgres
 Railway desde Claude Code (ids en `docs/TODO.md` / memoria del agente), no a mano.
 
 Railway construye el `Dockerfile` y despliega **solo cuando `main` cambia** (repo conectado al
-servicio; `railway.json` fija el healthcheck en `/health`). No hay paso de deploy en CI: la CI
-(`.github/workflows/ci.yml`) es el gate que corre antes, en cada PR hacia `main`.
+servicio). No hay paso de deploy en CI: la CI (`.github/workflows/ci.yml`) es el gate que corre
+antes, en cada PR hacia `main`.
+
+La config de deploy vive **en el panel del servicio, no en el repo**: builder `DOCKERFILE`
+(`Dockerfile`), healthcheck `/health` con 60 s, restart `ON_FAILURE`×3. Hasta el 2026-12-11 estaba
+en `railway.json`; Railway deja de leer ese formato (Config as Code) el 2027-01-01 y se eligió el
+panel antes que `.railway/railway.ts`. Un cambio en el panel no deja rastro en git: verificarlo
+con `get-service-config` del MCP de Railway (proyecto `stellar-wisdom`, servicio
+`task-dashboard-api`).
 
 ## Cómo se trabaja
 

@@ -23,18 +23,23 @@ Los pasos numerados y su verificación están en `docs/PLAN-PASO-1.md`. Acá sol
       - [x] PR #1 y #2 mergeados por Gabriel (2026-09-14). Verificado en producción: `/health`
         200 (1,4 s despertando), log `base conectada y migraciones al día`, app sleeping
         funcionando (duerme a los ~8 min, despierta con la primera request).
-      - [ ] ⛔ Gabriel: URL real de syntroAuth para `SYNTROAUTH_JWKS_URL` (hoy es un placeholder:
-        `/api` da 503 hasta cambiarla). No aparece ningún proyecto syntroAuth en esta cuenta de
-        Railway (`list-projects`: stellar-wisdom, enthusiastic-friendship, examples-patterns).
+      - [x] `SYNTROAUTH_JWKS_URL` real cargada (2026-09-14). syntroAuth vive en otra cuenta de Railway.
 - [x] 2. Migraciones con el esquema (`db/migrations/20260913000001_init.sql`, embebidas, corren al
       arrancar; idempotencia y `project_id NOT NULL` en toda tabla verificados por test contra
       Postgres efímero). Sin `DATABASE_URL` el servicio no arranca (2026-09-13).
 - [x] 3a. JWT de syntroAuth validado contra JWKS: RS256, `iss`/`aud`/`exp`/`sub` obligatorios,
       cache en memoria con un refresh por kid desconocido cada 30 s, 401 opaco, 503 si el JWKS
       nunca cargó. `GET /api/me`. 9 tests con un syntroAuth falso (2026-09-13).
-      - [ ] ⛔ Gabriel: confirmar que el syntroAuth de Railway firma **RS256** (`Jwt:PrivateKeyPath`
-        + `PublicKeyPath`; `GET /.well-known/jwks.json` no da 404) y pasar la URL pública y el
-        `iss`/`aud` reales para `SYNTROAUTH_*` en Railway. Con HS256 esta app no valida nada.
+      - [x] syntroAuth de producción: `https://syntroauth-production.up.railway.app`, firma RS256
+        (`kid SyntroAuth-1`), `iss`/`aud` = `SyntroAuth`. Variables cargadas en Railway el
+        2026-09-14; `/api/me` con token basura → 401 (JWKS cargado).
+      - [x] `SYNTROAUTH_ISSUER` acepta una lista separada por coma (2026-12-11): syntroAuth mueve
+        su `iss` a `https://auth.syntropysoft.com` (E13 de su `REVISION_ENTERPRISE_2026-12-03.md`)
+        y durante la transición valen el nuevo y el viejo. Tests en `tests/config.rs` y
+        `tests/auth.rs` (`con_dos_issuers_entran_los_dos_y_ningun_otro`).
+      - [ ] Con esto en producción y **antes** de que syntroAuth cambie su `Jwt__Issuer`: en
+        Railway, `SYNTROAUTH_ISSUER=https://auth.syntropysoft.com,https://syntroauth-production.up.railway.app`
+        (más el valor actual si fuera otro). Pasada la transición, dejar solo el nuevo.
 - [x] 3b. API mínima con JWT: `GET/POST /api/projects`, `POST …/members` (owner), `GET/POST
       …/tokens` (PAT `tdp_…`, secreto una vez, sha256 en base), `DELETE …/tokens/{id}` (propio u
       owner; exige `/api/auth/validate` de syntroAuth, fail-closed), `PUT …/sequences/{prefix}`
@@ -62,13 +67,30 @@ Los pasos numerados y su verificación están en `docs/PLAN-PASO-1.md`. Acá sol
       hace handshake. Errores de dominio como `is_error` con `CODIGO: explicación`. 5 tests
       end-to-end por socket real: handshake, tools/list, flujo completo, errores, 401, host
       ajeno, sesión perdida → 404 (2026-09-14).
+      - [x] Desplegado en Railway (PR #3, 2026-09-14): `POST /mcp` sin PAT → 401 verificado.
       - [ ] ⛔ Probar desde Claude Code real contra Railway (ítem 9): `claude mcp add --transport
-        http task-dashboard <url>/mcp --header "Authorization: Bearer tdp_…"`.
-- [ ] 8. Seed del contador `MVC` de Convertix con el máximo ID real del repo
+        http task-dashboard <url>/mcp --header "Authorization: Bearer tdp_…"`. Necesita un PAT,
+        que necesita `/api`, que necesita la URL de syntroAuth.
+- [x] 8. Seed de Convertix — **hecho por SQL el 2026-09-14** (bootstrap idempotente contra el
+      Postgres de Railway, decisión de Gabriel porque el login de syntroAuth está roto): proyecto
+      `convertix` (motor-ventas, `main`), Gabriel owner (`sub 0bc75872-…`), `MVC → 407` y
+      `FE → 125` (máximos medidos en `motor-ventas@develop e8667f5`: MVC-0406, FE-0124). Segunda
+      corrida: sin filas nuevas (los upserts reafirman las mismas 2 filas), contadores sin cambio. Si pasan días antes de usarlo, re-medir y subir por
+      `PUT /api/projects/convertix/sequences/{prefijo}` (solo sube).
 - [ ] 9. ⛔ Andrés: registro en syntroAuth, member, PAT, alta del MCP + regla en el `CLAUDE.md` de Convertix
 - [ ] 10. Firestore `backlog-mnc` apagado
 
 ## Decisiones abiertas
+
+- [ ] ⛔ **syntroAuth (repo aparte)**: su base de producción (Postgres compartido con n8n) tiene
+      el schema **`janus`** (tablas `janus.users`, `janus.tenants`…), pero el código desplegado
+      consulta **`syntro_auth`** → `42P01: relation "syntro_auth.tenants" does not exist`. El
+      código quedó adelante de la base (rename de schema sin migrar). Hasta que se arregle, el
+      login de syntroAuth en producción no funciona y el ítem 9 está bloqueado. Además el login
+      exige la password cifrada con `/api/auth/security/public-key` (como hace su frontend).
+      Medido 2026-09-14 con acceso de solo lectura a esa base.
+- Datos para el bootstrap (2026-09-14): `sub` de Gabriel = `0bc75872-d050-42f0-8529-a656209da8c2`
+  (id en `janus.users`); tenant de la suite = `a0000000-0000-0000-0000-000000000001` ("Default").
 
 - [ ] `hipótesis`: tras un app sleeping / redeploy la sesión MCP en memoria se pierde, el servidor
       responde 404 y **el cliente de Claude Code re-inicializa solo** (la spec MCP lo exige al

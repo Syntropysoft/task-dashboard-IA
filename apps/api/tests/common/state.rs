@@ -21,7 +21,7 @@ const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
 pub fn state_sin_auth() -> AppState {
     state_with(JwtConfig {
-        issuer: "SyntroAuth".into(),
+        issuers: vec!["SyntroAuth".into()],
         audience: "SyntroAuth".into(),
         jwks_url: "http://127.0.0.1:1/jwks".into(), // puerto cerrado: nunca responde
     })

@@ -229,7 +229,7 @@ impl FakeJwks {
 
     pub fn config(&self) -> JwtConfig {
         JwtConfig {
-            issuer: ISS.into(),
+            issuers: vec![ISS.into()],
             audience: AUD.into(),
             jwks_url: self.url.clone(),
         }

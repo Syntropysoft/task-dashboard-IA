@@ -56,8 +56,18 @@ impl Config {
             Some(v) if !v.trim().is_empty() => Ok(v.trim().to_string()),
             _ => Err(ConfigError::Missing(k)),
         };
+        // Lista separada por coma: durante un cambio de issuer en syntroAuth entran el nuevo y el
+        // viejo. Una lista que queda vacía tras limpiar (",", " , ") es lo mismo que no tenerla.
+        let issuers: Vec<String> = required("SYNTROAUTH_ISSUER")?
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if issuers.is_empty() {
+            return Err(ConfigError::Missing("SYNTROAUTH_ISSUER"));
+        }
         let jwt = JwtConfig {
-            issuer: required("SYNTROAUTH_ISSUER")?,
+            issuers,
             audience: required("SYNTROAUTH_AUDIENCE")?,
             jwks_url: required("SYNTROAUTH_JWKS_URL")?,
         };

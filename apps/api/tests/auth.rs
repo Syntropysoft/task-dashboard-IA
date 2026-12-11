@@ -7,7 +7,7 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use common::jwks::{FakeJwks, Signer};
+use common::jwks::{FakeJwks, ISS, Signer};
 use common::state::state_with;
 use http_body_util::BodyExt;
 use jsonwebtoken::Algorithm;
@@ -98,6 +98,33 @@ async fn vencido_otro_iss_otro_aud_o_sin_aud_es_401() {
 }
 
 #[tokio::test]
+async fn con_dos_issuers_entran_los_dos_y_ningun_otro() {
+    // Cambio de issuer en syntroAuth: el nuevo y el viejo valen a la vez; un tercero no.
+    let signer = Signer::generate("k1");
+    let jwks = FakeJwks::serve(&[&signer]).await;
+    let mut cfg = jwks.config();
+    cfg.issuers = vec!["https://nuevo.example.test".into(), ISS.into()];
+    let state = state_with(cfg);
+    state.auth.refresh().await.expect("JWKS inicial");
+
+    for iss in ["https://nuevo.example.test", ISS] {
+        let tok = signer.token(|t| t.iss = Some(iss.into()));
+        let (status, json) = me(&state, Some(&format!("Bearer {tok}"))).await;
+        assert_eq!(status, StatusCode::OK, "{iss}: {json}");
+    }
+    for (nombre, tok) in [
+        (
+            "tercer iss",
+            signer.token(|t| t.iss = Some("https://otro.example.test".into())),
+        ),
+        ("sin iss", signer.token(|t| t.iss = None)),
+    ] {
+        let (status, _) = me(&state, Some(&format!("Bearer {tok}"))).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{nombre}");
+    }
+}
+
+#[tokio::test]
 async fn firmado_por_otra_clave_es_401_aunque_el_kid_coincida() {
     let real = Signer::generate("k1");
     let impostor = Signer::generate_fresh("k1"); // mismo kid, otra clave privada, fuera del depósito
@@ -161,7 +188,7 @@ async fn sin_jwks_nunca_cargado_es_503_y_nunca_200() {
     let signer = Signer::generate("k1");
     // Apunta a un puerto cerrado: el refresh inicial falla y no hay claves.
     let state = state_with(task_dashboard_api::auth::JwtConfig {
-        issuer: "SyntroAuth".into(),
+        issuers: vec!["SyntroAuth".into()],
         audience: "SyntroAuth".into(),
         jwks_url: "http://127.0.0.1:1/.well-known/jwks.json".into(),
     });

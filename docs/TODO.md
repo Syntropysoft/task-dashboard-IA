@@ -37,9 +37,11 @@ Los pasos numerados y su verificación están en `docs/PLAN-PASO-1.md`. Acá sol
         su `iss` a `https://auth.syntropysoft.com` (E13 de su `REVISION_ENTERPRISE_2026-12-03.md`)
         y durante la transición valen el nuevo y el viejo. Tests en `tests/config.rs` y
         `tests/auth.rs` (`con_dos_issuers_entran_los_dos_y_ningun_otro`).
-      - [ ] Con esto en producción y **antes** de que syntroAuth cambie su `Jwt__Issuer`: en
-        Railway, `SYNTROAUTH_ISSUER=https://auth.syntropysoft.com,https://syntroauth-production.up.railway.app`
-        (más el valor actual si fuera otro). Pasada la transición, dejar solo el nuevo.
+      - [x] En Railway, `SYNTROAUTH_ISSUER=https://auth.syntropysoft.com` (2026-12-11, 21:08 UTC, terminada la
+        transición de syntroAuth). Antes valía `SyntroAuth`, el `iss` de syntroAuth anterior al 2026-12-04: desde
+        entonces ningún token real entraba a `/api` (el servicio estuvo apagado del 2026-10-24 al 2026-12-11).
+        Verificado: arranca con la base y el JWKS cargados, `/health` 200, `/api/me` con token basura 401. **Sin
+        verificar:** `/api/me` con un token real de syntroAuth.
 - [x] 3b. API mínima con JWT: `GET/POST /api/projects`, `POST …/members` (owner), `GET/POST
       …/tokens` (PAT `tdp_…`, secreto una vez, sha256 en base), `DELETE …/tokens/{id}` (propio u
       owner; exige `/api/auth/validate` de syntroAuth, fail-closed), `PUT …/sequences/{prefix}`
